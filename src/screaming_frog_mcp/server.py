@@ -43,6 +43,9 @@ SF_CLI_PATH = os.getenv(
 )
 
 SF_DATA_DIR = Path.home() / ".ScreamingFrogSEOSpider" / "ProjectInstanceData"
+# Entries every SF crawl database folder contains. delete_crawl refuses to
+# remove a folder that has none of them.
+CRAWL_FOLDER_MARKERS = ("DbSeoSpiderFileKey", "results_*")
 TEMP_EXPORT_BASE = Path.home() / ".cache" / "sf-mcp" / "exports"
 # Per-crawl output folders. Deliberately NOT under TEMP_EXPORT_BASE: the
 # export TTL sweep must never delete a crawl file SF wrote here when it
@@ -1317,9 +1320,12 @@ def delete_crawl(db_id: str) -> str:
 
     WARNING: This permanently deletes the crawl data. It cannot be undone.
     """
-    if not os.path.exists(SF_CLI_PATH):
-        return "ERROR: Screaming Frog CLI not found. Check SF_CLI_PATH in .env."
-
+    # SF's CLI has no delete option: `--delete-crawl` is rejected as an
+    # unrecognized option, yet the launcher still exits 0, so trusting the
+    # exit code reported success while deleting nothing. Each crawl lives
+    # entirely in its own ProjectInstanceData/<db_id> folder (SF keeps no
+    # separate index), so removing that folder is what the GUI's Crawls
+    # dialog does. Success is only reported after the folder is verified gone.
     db_err = _validate_db_id(db_id)
     if db_err:
         return db_err
@@ -1327,31 +1333,28 @@ def delete_crawl(db_id: str) -> str:
     if _sf_gui_is_running():
         return SF_GUI_WARNING
 
-    try:
-        result = subprocess.run(
-            [SF_CLI_PATH, "--headless", "--delete-crawl", db_id],
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=60,
+    target = SF_DATA_DIR / db_id
+    if not _path_is_contained(target, SF_DATA_DIR) or target.is_symlink():
+        return "ERROR: db_id resolves outside SF's crawl database folder. Nothing deleted."
+    if not target.is_dir():
+        return f"ERROR: No crawl with Database ID {db_id} found. Nothing deleted. Use list_crawls to see valid IDs."
+    if not any(next(target.glob(marker), None) for marker in CRAWL_FOLDER_MARKERS):
+        return (
+            f"ERROR: Folder for {db_id} does not look like an SF crawl database "
+            "(no DbSeoSpiderFileKey or results_* inside). Nothing deleted."
         )
 
-        output = result.stdout + result.stderr
-
-        if result.returncode == 0:
-            return f"Crawl {db_id} deleted successfully."
-
-        # Check for common errors -- filter internal paths from output
-        filtered = _sanitize_sf_output(output)
-        tail = "\n".join(filtered.strip().splitlines()[-10:])
-        return f"Delete may have failed (exit code {result.returncode}):\n{tail}"
-
-    except subprocess.TimeoutExpired:
-        return "ERROR: Delete timed out (60s limit)."
+    try:
+        freed = sum(f.stat().st_size for f in target.rglob("*") if f.is_file() and not f.is_symlink())
+        shutil.rmtree(target)
     except Exception as exc:
         logger.exception("Failed to delete crawl")
-        return f"ERROR: Failed to delete crawl: {type(exc).__name__}: {exc}"
+        still_there = " Part of the crawl may remain." if target.exists() else ""
+        return f"ERROR: Failed to delete crawl {db_id}: {type(exc).__name__}: {exc}.{still_there}"
+
+    if target.exists():
+        return f"ERROR: Crawl {db_id} is still on disk after the delete. Check file permissions."
+    return f"Crawl {db_id} deleted. Freed {_format_size(freed)}."
 
 
 @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))

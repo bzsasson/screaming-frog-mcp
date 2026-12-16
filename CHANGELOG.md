@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.4.4 (2026-11-14)
+## 0.4.5 (unreleased)
+
+### Bug fixes
+
+- **`delete_crawl` reported success but never deleted anything.** It called `--delete-crawl`, an option Screaming Frog's CLI does not have (checked on 24.1: SF rejects it as an unrecognized option). The launcher still exits 0, and the tool trusted that exit code, so every call returned "deleted successfully" while the crawl stayed on disk. `delete_crawl` now removes the crawl's own `ProjectInstanceData/<db_id>` folder, which is where SF keeps all of a crawl's data, and reports success only after confirming the folder is gone, along with the space freed.
+- Safety checks before deleting: the ID must be a UUID, SF must not be running, the folder must sit directly inside the crawl database folder and not be a symlink, and it must contain SF's crawl database files. An unknown ID is now an error, not a success.
+
 
 ### Security
 
