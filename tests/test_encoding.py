@@ -218,7 +218,8 @@ class TestSourceInspection:
 
     def test_all_subprocess_calls_have_utf8_encoding(self):
         calls = self._find_subprocess_run_calls()
-        assert len(calls) >= 4, f"Expected at least 4 subprocess.run calls, found {len(calls)}"
+        # 3 since 0.4.5: delete_crawl no longer shells out (SF's CLI has no delete option).
+        assert len(calls) >= 3, f"Expected at least 3 subprocess.run calls, found {len(calls)}"
         for call in calls:
             line = call.lineno
             enc = self._get_keyword_value(call, "encoding")
