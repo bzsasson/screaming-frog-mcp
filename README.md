@@ -1,5 +1,7 @@
 # Screaming Frog SEO Spider MCP Server (headless)
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-bzsasson-screaming-frog-mcp-31559202/badge.svg)](https://www.tensorblock.co/mcp/servers/github-bzsasson-screaming-frog-mcp-31559202)
+
 A headless MCP (Model Context Protocol) server for [Screaming Frog SEO Spider](https://www.screamingfrog.co.uk/seo-spider/). It drives the SF command line and saved crawl database directly, so Claude (or any MCP-compatible client) can run crawls, export crawl data, and analyze the results with the Screaming Frog GUI closed: on your laptop, on a server, or inside scheduled audits and CI pipelines.
 
 This is a community project, not affiliated with Screaming Frog. Since SEO Spider v24 there is also an official MCP built into the app. The two work differently and solve different problems.
